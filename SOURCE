@@ -1,0 +1,50 @@
+		public void NearestColumn()
+		{
+			Document doc = this.ActiveUIDocument.Document;
+			UIDocument uidoc  = this.ActiveUIDocument;
+			
+			double shortestDist = Double.PositiveInfinity;
+			FamilyInstance nearestColumn = null;
+			
+			XYZ xyzOfInterest = new XYZ(0,0,0);
+			
+			foreach (FamilyInstance fi in new FilteredElementCollector(doc)
+			         .OfClass(typeof(FamilyInstance))
+			         .OfCategory(BuiltInCategory.OST_StructuralColumns))
+			{
+			
+				Location location = fi.Location;
+				LocationPoint lp = location as LocationPoint;
+				Curve line = null;
+				// vertical columns have a location point
+				// create a line for measuring distance based on that point and the length of the column
+				if (lp is LocationPoint)
+				{
+					XYZ point = lp.Point;
+					double length = fi.get_Parameter(BuiltInParameter.INSTANCE_LENGTH_PARAM).AsDouble();
+					XYZ lineEnd = point.Add(XYZ.BasisZ.Multiply(length));
+					line = Line.CreateBound(point, lineEnd);
+				}
+				else
+				// slanted columns have a location curve
+				// this curve can be used for measuing distance to the xyzOfInterest
+				{
+					LocationCurve lc = location as LocationCurve;
+					line = lc.Curve;
+				}
+				double thisDistance = line.Distance(xyzOfInterest);
+				if (thisDistance < shortestDist)
+				{
+					shortestDist = thisDistance;
+					nearestColumn = fi;
+				}
+			}
+			
+			SelElementSet selSet = SelElementSet.Create();
+			selSet.Add(nearestColumn);
+			uidoc.Selection.Elements = selSet;
+			uidoc.RefreshActiveView();
+			
+			TaskDialog.Show("Results","Distance from point " + xyzOfInterest.ToString() + " to nearest column = " + shortestDist + "\nId = " + nearestColumn.Id.IntegerValue);
+			
+		}
